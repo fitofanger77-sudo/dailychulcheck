@@ -649,6 +649,9 @@
               <button type="button" class="btn btn-emerald btn-sm" id="btnSyncSheet" style="flex:2;">시트 연결 · 지금 동기화</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnDisconnectSheet" style="flex:1;">로컬로 전환</button>
             </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyMagicLink" style="width:100%;">
+              원클릭 자동 연동 링크 복사 (?url=...&amp;token=...)
+            </button>
             <div style="display:flex; gap:6px; padding-top:4px; border-top:1px solid var(--border);">
               <button type="button" class="btn btn-primary btn-sm" id="btnRunDocsMobile" style="flex:1;">이번 달 서류 분석표 생성·열기</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnRunAccumMobile" style="flex:1;">누적 명렬표 갱신</button>
@@ -800,7 +803,7 @@
           <div>
             <span class="field-label">4. 사유</span>
             <div class="chip-row" id="reasonQuickChips" style="margin-bottom:7px;"></div>
-            <input type="text" id="attReasonInput" class="text-input" placeholder="예: 감기 몸살, 병원 진료, 가족 체험학습" />
+            <input type="text" id="attReasonInput" class="text-input" placeholder="예: 복통, 두통, 병원 진료, 교외체험학습" />
           </div>
         </div>
         <div class="sheet-foot">
@@ -937,7 +940,7 @@
       const STORAGE_KEY = "class_1_5_app_demo_v2";
       const CATEGORIES = ["질병", "미인정", "기타", "출석인정"];
       const KINDS = ["결석", "지각", "조퇴", "결과"];
-      const QUICK_REASONS = ["감기/몸살", "병원 진료", "가족 체험학습", "복통", "늦잠", "생리통", "치과 진료"];
+      const QUICK_REASONS = ["복통", "두통", "몸살", "병원 진료", "교외체험학습", "생리통", "심리적 안정 필요"];
       const COUNSEL_TYPES = ["행발", "상담", "생활지도", "가정연계"];
       const COUNSEL_TAGS = ["배려심", "리더십", "성실함", "교우관계", "학습태도", "진로고민", "봉사정신", "학부모통화"];
 
@@ -1291,7 +1294,7 @@
         const q = $("rosterSearch").value.trim().toLowerCase();
         const filtered = state.students.filter((st) => {
           if (!q) return true;
-          return String(st.num).includes(q) || st.name.toLowerCase().includes(q) || (st.note || "").toLowerCase().includes(q);
+          return String(st.num).includes(q) || st.name.toLowerCase().includes(q) || (st.parentName || "").toLowerCase().includes(q) || (st.note || "").toLowerCase().includes(q);
         });
         if (!filtered.length) {
           $("rosterList").innerHTML = `<div class="empty-state">검색 결과가 없습니다.</div>`;
@@ -1548,7 +1551,9 @@
         activeStudentNum = num;
         $("stDetailNum").textContent = String(st.num);
         $("studentSheetTitle").textContent = st.name;
-        $("stDetailSub").textContent = `${state.neis.grade}학년 ${state.neis.classNm}반 ${st.num}번 · ${st.studentPhone}`;
+        const parentLabel = st.parentName ? ` · 보호자 ${st.parentName}` : "";
+        $("stDetailSub").textContent = `${state.neis.grade}학년 ${state.neis.classNm}반 ${st.num}번${parentLabel} · ${st.studentPhone}`;
+        $("stCallParent").textContent = st.parentName ? `보호자(${st.parentName}) 전화` : "보호자 전화";
         $("stCallStudent").href = `tel:${st.studentPhone}`;
         $("stCallParent").href = `tel:${st.parentPhone}`;
         $("stSmsStudent").href = `sms:${st.studentPhone}`;
@@ -1884,6 +1889,34 @@
         renderHub();
         showToast("로컬 체험 모드로 전환했습니다.");
       });
+      $("btnCopyMagicLink").addEventListener("click", async () => {
+        const url = $("gasWebappUrl").value.trim() || state.sync.url || "";
+        const token = $("gasWebappToken").value.trim() || state.sync.token || "";
+        if (!url || !token) {
+          showToast("먼저 웹 앱 URL과 비밀 토큰을 입력해 주세요.");
+          return;
+        }
+        const base = window.location.protocol === "file:"
+          ? "https://깃허브아이디.github.io/저장소이름/"
+          : `${window.location.origin}${window.location.pathname}`;
+        const magicUrl = `${base}?url=${encodeURIComponent(url)}&token=${encodeURIComponent(token)}`;
+        try {
+          await navigator.clipboard.writeText(magicUrl);
+          showToast(window.location.protocol === "file:"
+            ? "링크 복사됨 (GitHub Pages 주소로 앞부분만 바꿔 공유하세요)"
+            : "원클릭 자동 연동 링크를 복사했습니다. 공유 후 누르면 자동 연결됩니다.");
+        } catch (_e) {
+          const ta = document.createElement("textarea");
+          ta.value = magicUrl;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("원클릭 자동 연동 링크를 복사했습니다.");
+        }
+      });
       $("btnRunDocsMobile").addEventListener("click", async () => {
         if (!state.sync.enabled) { showToast("먼저 위에서 구글 시트를 연결해 주세요."); return; }
         const month = Number(selectedDate.split("-")[1]) || (new Date().getMonth() + 1);
@@ -1954,8 +1987,33 @@
         });
       });
 
+      function applyAutoConnectFromUrl() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const qUrl = (params.get("url") || params.get("gas") || "").trim();
+          const qToken = (params.get("token") || "").trim();
+          if (qUrl && qToken) {
+            state.sync.url = qUrl;
+            state.sync.token = qToken;
+            state.sync.enabled = true;
+            saveState(state);
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+            return true;
+          }
+        } catch (_e) {}
+        return false;
+      }
+
+      const autoConnected = applyAutoConnectFromUrl();
       renderAll();
-      if (state.sync.enabled) syncFromSheet(true);
+      if (autoConnected) {
+        showToast("자동 연동 링크 인식 · 구글 시트 연결 중...");
+        syncFromSheet(false);
+      } else if (state.sync.enabled) {
+        syncFromSheet(true);
+      }
       fetchNeisTimetableForDate(selectedDate, true).then((tt) => { if (tt) renderAttendance(); });
     })();
   </script>
