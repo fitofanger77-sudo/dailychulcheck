@@ -897,7 +897,7 @@
           </div>
           <div>
             <span class="field-label">빠른 키워드 태그</span>
-            <div class="chip-row" id="csTagChips"></div>
+            <div class="chip-row" id="csTagChips" style="flex-wrap:wrap; overflow-x:visible;"></div>
           </div>
           <div>
             <label for="csContentInput" class="field-label">내용</label>
@@ -956,7 +956,18 @@
       const KINDS = ["결석", "지각", "조퇴", "결과"];
       const QUICK_REASONS = ["복통", "두통", "몸살", "병원 진료", "교외체험학습", "생리통", "심리적 안정 필요"];
       const COUNSEL_TYPES = ["행발", "상담", "생활지도", "가정연계"];
-      const COUNSEL_TAGS = ["배려심", "리더십", "성실함", "교우관계", "학습태도", "진로고민", "봉사정신", "학부모통화"];
+      const COUNSEL_TAGS_BY_TYPE = {
+        "행발": ["배려심", "리더십", "성실함", "책임감", "봉사정신", "협동심", "자기주도", "예의바름"],
+        "상담": ["교우관계", "학습태도", "진로고민", "정서·심리", "학교적응", "성적고민", "가정환경", "건강·컨디션"],
+        "생활지도": ["지각·출결", "수업태도", "휴대폰", "교복·용의", "언행지도", "급식·청소", "교우갈등", "과제미제출"],
+        "가정연계": ["학부모통화", "문자안내", "출결확인", "건강안부", "학습공유", "생활안내", "상담요청", "서류안내"],
+      };
+      const COUNSEL_PLACEHOLDERS = {
+        "행발": "생기부 행동특성 및 종합의견에 활용할 구체적인 장점·사례를 기록해 주세요.",
+        "상담": "학생과 나눈 상담 주제, 학생의 반응 및 후속 지원 계획을 기록해 주세요.",
+        "생활지도": "지도 상황, 학생의 반성·약속 내용 및 추후 확인 사항을 기록해 주세요.",
+        "가정연계": "학부모 통화·문자 내용, 가정 협조 사항 및 회신 내용을 기록해 주세요.",
+      };
 
       function fmtIso(d) {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1630,9 +1641,11 @@
         $("csTypeOptions").innerHTML = COUNSEL_TYPES.map((t) =>
           `<button type="button" class="opt-btn ${newCounselType === t ? "selected" : ""}" data-cstype="${t}">${t}</button>`
         ).join("");
-        $("csTagChips").innerHTML = COUNSEL_TAGS.map((tag) =>
+        const tags = COUNSEL_TAGS_BY_TYPE[newCounselType] || COUNSEL_TAGS_BY_TYPE["행발"];
+        $("csTagChips").innerHTML = tags.map((tag) =>
           `<button type="button" class="chip" data-cstag="${tag}">+${tag}</button>`
         ).join("");
+        $("csContentInput").placeholder = COUNSEL_PLACEHOLDERS[newCounselType] || "구체적인 행동 사례나 상담 내용을 기록해 주세요.";
       }
 
       function exportAttendanceCsv() {
