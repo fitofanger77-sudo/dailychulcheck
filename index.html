@@ -271,29 +271,23 @@
     .kpi-warn { color: var(--warning); }
     .kpi-danger { color: var(--danger); }
 
-    /* Ultra-Compact Single-Line Student Grid (Minimizes Scroll!) */
+    /* Comfortable Single-Screen Student Grid */
     .student-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-    @media (min-width: 600px) {
-      .student-grid { grid-template-columns: repeat(5, 1fr); }
-    }
-    @media (min-width: 820px) {
-      .student-grid { grid-template-columns: repeat(6, 1fr); }
+      gap: 7px;
     }
 
     .student-tile {
-      min-height: 38px;
-      border-radius: 9px;
+      min-height: 45px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--bg-card);
-      padding: 4px 6px;
+      padding: 6px 8px;
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      gap: 4px;
+      gap: 5px;
       cursor: pointer;
       overflow: hidden;
       transition: border-color 0.12s ease, background-color 0.12s ease;
@@ -313,15 +307,15 @@
     }
 
     .tile-num {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 800;
       color: var(--text-muted);
-      min-width: 16px;
+      min-width: 18px;
       text-align: right;
       flex-shrink: 0;
     }
     .tile-name {
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
       color: var(--text-primary);
       white-space: nowrap;
@@ -331,14 +325,24 @@
       text-align: left;
     }
     .tile-dot {
-      width: 7px;
-      height: 7px;
+      width: 8px;
+      height: 8px;
       border-radius: 999px;
       background: var(--warning);
       flex-shrink: 0;
     }
     .student-tile.is-absent .tile-dot { background: var(--danger); }
     .student-tile.is-approved .tile-dot { background: var(--primary); }
+
+    @media (min-width: 600px) {
+      .student-grid { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+      .student-tile { min-height: 50px; padding: 6px 10px; }
+      .tile-num { font-size: 12.5px; }
+      .tile-name { font-size: 15px; }
+    }
+    @media (min-width: 820px) {
+      .student-grid { grid-template-columns: repeat(6, 1fr); }
+    }
 
     /* Attendance List */
     .att-list { display: flex; flex-direction: column; gap: 7px; }
