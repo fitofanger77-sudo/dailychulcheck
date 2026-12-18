@@ -1284,11 +1284,13 @@
             .slice()
             .sort((a, b) => a.num - b.num)
             .map((r) => {
+              const st = state.students.find((s) => s.num === r.num);
+              const displayName = (st && st.name) ? st.name : r.name;
               const bClass = r.kind === "결석" ? "badge-red" : (r.category === "출석인정" ? "badge-blue" : "badge-amber");
               return `<div class="att-row">
                 <div class="att-row-main">
                   <div class="att-row-top">
-                    <span class="att-student tabular">${r.num}번 ${esc(r.name)}</span>
+                    <span class="att-student tabular">${r.num}번 ${esc(displayName)}</span>
                     <span class="badge ${bClass}">${esc(r.category + r.kind)}</span>
                     <span class="badge badge-slate">${esc(r.periods.join(", "))}</span>
                   </div>
@@ -1409,7 +1411,12 @@
             state.students = res.students;
           }
           if (Array.isArray(res.attendance)) {
-            state.attendance = res.attendance;
+            const nameByNum = new Map(state.students.map((s) => [s.num, s.name]));
+            state.attendance = res.attendance.map((r) => {
+              const officialName = nameByNum.get(Number(r.num));
+              const isCorrupt = !r.name || /(결석|지각|조퇴|결과)$/.test(String(r.name).trim());
+              return { ...r, name: (officialName && isCorrupt) ? officialName : (r.name || officialName || "") };
+            });
           }
           if (Array.isArray(res.counseling)) {
             state.counseling = res.counseling;
@@ -1509,7 +1516,7 @@
         const st = state.students.find((s) => s.num === studentNum);
         if (!st) return;
         editingAtt = existingRec
-          ? { ...existingRec, periods: [...existingRec.periods] }
+          ? { ...existingRec, num: st.num, name: st.name, periods: [...existingRec.periods] }
           : { id: null, date: selectedDate, num: st.num, name: st.name, category: "질병", kind: "결석", periods: ["종일"], reason: "" };
 
         $("attSheetTitle").textContent = `${st.num}번 ${st.name} 출결 입력`;
@@ -1752,6 +1759,8 @@
 
       $("btnSaveAtt").addEventListener("click", async () => {
         if (!editingAtt) return;
+        const st = state.students.find((s) => s.num === editingAtt.num);
+        if (st && st.name) editingAtt.name = st.name;
         editingAtt.reason = $("attReasonInput").value.trim();
         const savedRec = { ...editingAtt };
         if (savedRec.id) {
