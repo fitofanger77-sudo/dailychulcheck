@@ -50,7 +50,26 @@
       --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
       --shadow-sheet: 0 -10px 32px rgba(15, 23, 42, 0.16);
       --nav-h: 62px;
+
+      /* User-configurable display scale tokens */
+      --fs: 1;
+      --tile-h: 46px;
+      --tile-pad-x: 8px;
+      --tile-gap: 7px;
+      --btn-h: 44px;
+      --opt-h: 40px;
+      --chip-h: 34px;
     }
+
+    html[data-font-size="sm"] { --fs: 0.9; }
+    html[data-font-size="md"] { --fs: 1; }
+    html[data-font-size="lg"] { --fs: 1.12; }
+    html[data-font-size="xl"] { --fs: 1.24; }
+
+    html[data-btn-size="sm"] { --tile-h: 38px; --tile-pad-x: 6px; --tile-gap: 5px; --btn-h: 38px; --opt-h: 36px; --chip-h: 30px; }
+    html[data-btn-size="md"] { --tile-h: 46px; --tile-pad-x: 8px; --tile-gap: 7px; --btn-h: 44px; --opt-h: 40px; --chip-h: 34px; }
+    html[data-btn-size="lg"] { --tile-h: 54px; --tile-pad-x: 10px; --tile-gap: 8px; --btn-h: 48px; --opt-h: 46px; --chip-h: 38px; }
+    html[data-btn-size="xl"] { --tile-h: 62px; --tile-pad-x: 12px; --tile-gap: 9px; --btn-h: 52px; --opt-h: 52px; --chip-h: 42px; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -275,15 +294,15 @@
     .student-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 7px;
+      gap: var(--tile-gap);
     }
 
     .student-tile {
-      min-height: 45px;
+      min-height: var(--tile-h);
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--bg-card);
-      padding: 6px 8px;
+      padding: 6px var(--tile-pad-x);
       display: flex;
       align-items: center;
       justify-content: flex-start;
@@ -307,7 +326,7 @@
     }
 
     .tile-num {
-      font-size: 12px;
+      font-size: calc(12px * var(--fs));
       font-weight: 800;
       color: var(--text-muted);
       min-width: 18px;
@@ -315,7 +334,7 @@
       flex-shrink: 0;
     }
     .tile-name {
-      font-size: 14px;
+      font-size: calc(14px * var(--fs));
       font-weight: 800;
       color: var(--text-primary);
       white-space: nowrap;
@@ -335,14 +354,30 @@
     .student-tile.is-approved .tile-dot { background: var(--primary); }
 
     @media (min-width: 600px) {
-      .student-grid { grid-template-columns: repeat(5, 1fr); gap: 8px; }
-      .student-tile { min-height: 50px; padding: 6px 10px; }
-      .tile-num { font-size: 12.5px; }
-      .tile-name { font-size: 15px; }
+      .student-grid { grid-template-columns: repeat(5, 1fr); }
     }
     @media (min-width: 820px) {
       .student-grid { grid-template-columns: repeat(6, 1fr); }
     }
+    html[data-grid-cols="3"] .student-grid { grid-template-columns: repeat(3, 1fr) !important; }
+    html[data-grid-cols="4"] .student-grid { grid-template-columns: repeat(4, 1fr) !important; }
+    html[data-grid-cols="5"] .student-grid { grid-template-columns: repeat(5, 1fr) !important; }
+    html[data-grid-cols="6"] .student-grid { grid-template-columns: repeat(6, 1fr) !important; }
+
+    /* Scaled text & buttons across all views */
+    .card-title { font-size: calc(13.5px * var(--fs)); }
+    .date-label { font-size: calc(15px * var(--fs)); }
+    .kpi-label { font-size: calc(11.5px * var(--fs)); }
+    .kpi-value { font-size: calc(17px * var(--fs)); }
+    .att-student { font-size: calc(13.5px * var(--fs)); }
+    .att-reason { font-size: calc(12px * var(--fs)); }
+    .roster-name { font-size: calc(14px * var(--fs)); }
+    .roster-note { font-size: calc(11.5px * var(--fs)); }
+    .log-card-body { font-size: calc(13.5px * var(--fs)); }
+    .btn { min-height: var(--btn-h); font-size: calc(13.5px * var(--fs)); }
+    .opt-btn { min-height: var(--opt-h); font-size: calc(12px * var(--fs)); }
+    .chip { min-height: var(--chip-h); font-size: calc(12px * var(--fs)); }
+    .text-input, .text-area, .select-input { font-size: calc(13.5px * var(--fs)); }
 
     /* Attendance List */
     .att-list { display: flex; flex-direction: column; gap: 7px; }
@@ -641,6 +676,44 @@
 
       <!-- TAB 4: 연동 & 학교 NEIS API 설정 -->
       <section id="viewHub" class="tab-view hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <!-- Display Size & Ergonomics Options -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">화면 · 글씨 · 버튼 크기 설정</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnResetUiPrefs" style="min-height:30px; padding:3px 9px;">기본값</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div>
+              <span class="field-label">글씨 크기</span>
+              <div class="option-grid-4" id="uiFontSizeOptions">
+                <button type="button" class="opt-btn" data-ui-font="sm">작게</button>
+                <button type="button" class="opt-btn" data-ui-font="md">보통</button>
+                <button type="button" class="opt-btn" data-ui-font="lg">크게</button>
+                <button type="button" class="opt-btn" data-ui-font="xl">아주 크게</button>
+              </div>
+            </div>
+            <div>
+              <span class="field-label">버튼 크기 (학생 타일 · 입력 버튼)</span>
+              <div class="option-grid-4" id="uiBtnSizeOptions">
+                <button type="button" class="opt-btn" data-ui-btn="sm">콤팩트</button>
+                <button type="button" class="opt-btn" data-ui-btn="md">보통</button>
+                <button type="button" class="opt-btn" data-ui-btn="lg">크게</button>
+                <button type="button" class="opt-btn" data-ui-btn="xl">아주 크게</button>
+              </div>
+            </div>
+            <div>
+              <span class="field-label">출결 학생 한 줄 인원수</span>
+              <div class="option-grid-5" id="uiGridColsOptions">
+                <button type="button" class="opt-btn" data-ui-cols="auto">자동</button>
+                <button type="button" class="opt-btn" data-ui-cols="3">3열</button>
+                <button type="button" class="opt-btn" data-ui-cols="4">4열</button>
+                <button type="button" class="opt-btn" data-ui-cols="5">5열</button>
+                <button type="button" class="opt-btn" data-ui-cols="6">6열</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Google Sheet Apps Script Real-time Sync -->
         <div class="card">
           <div class="card-head">
@@ -1023,7 +1096,12 @@
           token: "여기에-비밀문구",
           lastSync: "",
         };
-        return { students, attendance, counseling, neis, sync };
+        const ui = {
+          fontSize: "md",
+          btnSize: "lg",
+          gridCols: "auto",
+        };
+        return { students, attendance, counseling, neis, sync, ui };
       }
 
       function loadState() {
@@ -1042,6 +1120,7 @@
               if (!parsed.neis.apiKey) parsed.neis.apiKey = defNeis.apiKey;
               if (!parsed.neis.timetableCache) parsed.neis.timetableCache = {};
               if (!parsed.sync) parsed.sync = makeDemoState().sync;
+              if (!parsed.ui) parsed.ui = makeDemoState().ui;
               return parsed;
             }
           }
@@ -1463,8 +1542,25 @@
         }
       }
 
+      function applyUiPrefs() {
+        const ui = state.ui || { fontSize: "md", btnSize: "lg", gridCols: "auto" };
+        document.documentElement.dataset.fontSize = ui.fontSize || "md";
+        document.documentElement.dataset.btnSize = ui.btnSize || "lg";
+        document.documentElement.dataset.gridCols = ui.gridCols || "auto";
+        document.querySelectorAll("#uiFontSizeOptions [data-ui-font]").forEach((b) => {
+          b.classList.toggle("selected", b.dataset.uiFont === (ui.fontSize || "md"));
+        });
+        document.querySelectorAll("#uiBtnSizeOptions [data-ui-btn]").forEach((b) => {
+          b.classList.toggle("selected", b.dataset.uiBtn === (ui.btnSize || "lg"));
+        });
+        document.querySelectorAll("#uiGridColsOptions [data-ui-cols]").forEach((b) => {
+          b.classList.toggle("selected", b.dataset.uiCols === (ui.gridCols || "auto"));
+        });
+      }
+
       // ---------- Render: Hub (NEIS + Sheet Sync Config) ----------
       function renderHub() {
+        applyUiPrefs();
         const s = state.sync;
         $("gasWebappUrl").value = s.url || "";
         $("gasWebappToken").value = s.token || "";
@@ -1913,6 +2009,41 @@
         await syncFromSheet(false);
       });
 
+      // Display Size / Ergonomics Options Events
+      $("uiFontSizeOptions").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ui-font]");
+        if (!b) return;
+        state.ui = state.ui || {};
+        state.ui.fontSize = b.dataset.uiFont;
+        saveState(state);
+        applyUiPrefs();
+        showToast("글씨 크기를 적용했습니다.");
+      });
+      $("uiBtnSizeOptions").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ui-btn]");
+        if (!b) return;
+        state.ui = state.ui || {};
+        state.ui.btnSize = b.dataset.uiBtn;
+        saveState(state);
+        applyUiPrefs();
+        showToast("버튼 크기를 적용했습니다.");
+      });
+      $("uiGridColsOptions").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ui-cols]");
+        if (!b) return;
+        state.ui = state.ui || {};
+        state.ui.gridCols = b.dataset.uiCols;
+        saveState(state);
+        applyUiPrefs();
+        showToast("학생 한 줄 인원수를 적용했습니다.");
+      });
+      $("btnResetUiPrefs").addEventListener("click", () => {
+        state.ui = { fontSize: "md", btnSize: "lg", gridCols: "auto" };
+        saveState(state);
+        applyUiPrefs();
+        showToast("화면 크기 설정을 기본값으로 되돌렸습니다.");
+      });
+
       // Google Sheet Sync Hub Events
       $("btnSyncSheet").addEventListener("click", async () => {
         state.sync.url = $("gasWebappUrl").value.trim();
@@ -2044,6 +2175,7 @@
       }
 
       const autoConnected = applyAutoConnectFromUrl();
+      applyUiPrefs();
       renderAll();
       if (autoConnected) {
         showToast("자동 연동 링크 인식 · 구글 시트 연결 중...");
