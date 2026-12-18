@@ -56,7 +56,7 @@
 
     html, body {
       height: 100%;
-      background: #E2E8F0;
+      background: var(--bg-shell);
       color: var(--text-primary);
       font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -86,7 +86,7 @@
 
     .app-frame {
       width: 100%;
-      max-width: 480px;
+      max-width: 960px;
       height: 100dvh;
       margin: 0 auto;
       background: var(--bg-shell);
@@ -94,7 +94,11 @@
       flex-direction: column;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 0 40px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (min-width: 961px) {
+      html, body { background: #E2E8F0; }
+      .app-frame { box-shadow: 0 0 40px rgba(15, 23, 42, 0.12); }
     }
 
     .app-header {
@@ -267,11 +271,17 @@
     .kpi-warn { color: var(--warning); }
     .kpi-danger { color: var(--danger); }
 
-    /* Ultra-Compact Single-Line 29-Student Grid (Minimizes Scroll!) */
+    /* Ultra-Compact Single-Line Student Grid (Minimizes Scroll!) */
     .student-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      gap: 6px;
+    }
+    @media (min-width: 600px) {
+      .student-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+    @media (min-width: 820px) {
+      .student-grid { grid-template-columns: repeat(6, 1fr); }
     }
 
     .student-tile {
@@ -580,7 +590,7 @@
 
         <div class="card" style="padding:10px;">
           <div class="card-head" style="margin-bottom:7px;">
-            <span class="card-title">학생 원터치 출결 (29명)</span>
+            <span class="card-title" id="studentGridTitle">학생 원터치 출결</span>
             <span class="card-meta" id="timetableBadge">기본 7교시</span>
           </div>
           <div class="student-grid" id="studentGrid"></div>
@@ -1248,6 +1258,7 @@
         $("kpiPartial").textContent = String(partialCount);
         $("kpiAbsent").textContent = String(absentCount);
         $("todayAttCount").textContent = `${dayRecs.length}건`;
+        $("studentGridTitle").textContent = `학생 원터치 출결 (${state.students.length}명)`;
 
         $("studentGrid").innerHTML = state.students.map((st) => {
           const rec = byNum.get(st.num);
