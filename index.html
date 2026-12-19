@@ -246,6 +246,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     }
     .cal-day:hover { background: var(--bg-subtle); }
+    .cal-day:disabled { opacity: 0.35; cursor: default; background: transparent; }
     .cal-day.sun { color: var(--danger); }
     .cal-day.sat { color: var(--primary); }
     .cal-day.is-today { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary); font-weight: 900; }
@@ -1051,6 +1052,13 @@
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       }
       function todayIso() { return fmtIso(new Date()); }
+      // 주말이면 dir 방향(-1: 직전 금요일, +1: 다음 월요일)의 평일로 옮김
+      function weekdayIso(iso, dir = -1) {
+        const [y, m, d] = iso.split("-").map(Number);
+        const dt = new Date(y, m - 1, d);
+        while (dt.getDay() === 0 || dt.getDay() === 6) dt.setDate(dt.getDate() + dir);
+        return fmtIso(dt);
+      }
 
       function makeDemoState() {
         const names = [
@@ -1141,7 +1149,7 @@
 
       let state = loadState();
       let currentTab = "attendance";
-      let selectedDate = todayIso();
+      let selectedDate = weekdayIso(todayIso());
       let counselTypeFilter = "ALL";
       let toastTimer = null;
 
@@ -1296,7 +1304,7 @@
         const dt = new Date(y, m - 1, d);
         const wd = ["일", "월", "화", "수", "목", "금", "토"][dt.getDay()];
         $("dateLabel").textContent = `${m}월 ${d}일 (${wd})`;
-        $("btnGoToday").classList.toggle("hidden", selectedDate === todayIso());
+        $("btnGoToday").classList.toggle("hidden", selectedDate === weekdayIso(todayIso()));
 
         const tt = getDayTimetable(selectedDate);
         const srcText = tt.source === "NEIS"
@@ -1318,7 +1326,8 @@
         for (let i = firstDay - 1; i >= 0; i--) {
           const d = prevDays - i;
           const iso = fmtIso(new Date(calViewYear, calViewMonth - 1, d));
-          cells.push(`<button type="button" class="cal-day is-other tabular" data-cal-iso="${iso}"><span>${d}</span></button>`);
+          const dw = new Date(calViewYear, calViewMonth - 1, d).getDay();
+          cells.push(`<button type="button" class="cal-day is-other tabular" data-cal-iso="${iso}"${dw === 0 || dw === 6 ? " disabled" : ""}><span>${d}</span></button>`);
         }
         for (let d = 1; d <= daysInMonth; d++) {
           const dt = new Date(calViewYear, calViewMonth, d);
@@ -1330,7 +1339,7 @@
           if (iso === today) cls += " is-today";
           if (iso === selectedDate) cls += " is-selected";
           const dot = attDates.has(iso) ? `<span class="cal-dot"></span>` : "";
-          cells.push(`<button type="button" class="${cls}" data-cal-iso="${iso}"><span>${d}</span>${dot}</button>`);
+          cells.push(`<button type="button" class="${cls}" data-cal-iso="${iso}"${dow === 0 || dow === 6 ? " disabled" : ""}><span>${d}</span>${dot}</button>`);
         }
         $("calGrid").innerHTML = cells.join("");
       }
@@ -1774,9 +1783,9 @@
         showToast("엑셀([자료1] 6열) 형식 CSV를 저장했습니다.");
       }
 
-      async function onDateChanged(newIso) {
+      async function onDateChanged(newIso, dir = -1) {
         if (!newIso) return;
-        selectedDate = newIso;
+        selectedDate = weekdayIso(newIso, dir);
         renderAttendance();
         const updated = await fetchNeisTimetableForDate(selectedDate, true);
         if (updated) renderAttendance();
@@ -1793,7 +1802,7 @@
       });
       $("btnNextDay").addEventListener("click", () => {
         const [y, m, d] = selectedDate.split("-").map(Number);
-        onDateChanged(fmtIso(new Date(y, m - 1, d + 1)));
+        onDateChanged(fmtIso(new Date(y, m - 1, d + 1)), 1);
       });
       $("btnOpenCalendar").addEventListener("click", openCalendarSheet);
       $("btnCloseCalSheet").addEventListener("click", () => $("calendarSheet").classList.add("hidden"));
