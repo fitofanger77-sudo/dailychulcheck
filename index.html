@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="학급관리" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-180.png" />
   <title>1-5 학급관리</title>
   <style>
     :root {
@@ -370,21 +370,6 @@
     html[data-grid-cols="5"] .student-grid { grid-template-columns: repeat(5, 1fr) !important; }
     html[data-grid-cols="6"] .student-grid { grid-template-columns: repeat(6, 1fr) !important; }
 
-    /* Scaled text & buttons across all views */
-    .card-title { font-size: calc(13.5px * var(--fs)); }
-    .date-label { font-size: calc(15px * var(--fs)); }
-    .kpi-label { font-size: calc(11.5px * var(--fs)); }
-    .kpi-value { font-size: calc(17px * var(--fs)); }
-    .att-student { font-size: calc(13.5px * var(--fs)); }
-    .att-reason { font-size: calc(12px * var(--fs)); }
-    .roster-name { font-size: calc(14px * var(--fs)); }
-    .roster-note { font-size: calc(11.5px * var(--fs)); }
-    .log-card-body { font-size: calc(13.5px * var(--fs)); }
-    .btn { min-height: var(--btn-h); font-size: calc(13.5px * var(--fs)); }
-    .opt-btn { min-height: var(--opt-h); font-size: calc(12px * var(--fs)); }
-    .chip { min-height: var(--chip-h); font-size: calc(12px * var(--fs)); }
-    .text-input, .text-area, .select-input { font-size: calc(13.5px * var(--fs)); }
-
     /* Attendance List */
     .att-list { display: flex; flex-direction: column; gap: 7px; }
     .att-row {
@@ -444,7 +429,7 @@
     .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
     .chip-row::-webkit-scrollbar { display: none; }
     .chip {
-      min-height: 34px; padding: 5px 11px; border-radius: 999px;
+      min-height: var(--chip-h); padding: 5px 11px; border-radius: 999px;
       border: 1px solid var(--border-strong); background: var(--bg-card);
       color: var(--text-secondary); font-size: calc(12px * var(--fs)); font-weight: 700;
       cursor: pointer; white-space: nowrap; flex-shrink: 0;
@@ -462,7 +447,7 @@
 
     /* Buttons */
     .btn {
-      min-height: 44px; padding: 10px 14px; border-radius: 12px;
+      min-height: var(--btn-h); padding: 10px 14px; border-radius: 12px;
       border: 1px solid transparent; font-size: calc(13.5px * var(--fs)); font-weight: 800;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
       gap: 6px; text-decoration: none; transition: background-color 0.14s ease;
@@ -544,7 +529,7 @@
     .option-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 
     .opt-btn {
-      min-height: 40px; border-radius: 10px; border: 1px solid var(--border-strong);
+      min-height: var(--opt-h); border-radius: 10px; border: 1px solid var(--border-strong);
       background: var(--bg-card); color: var(--text-primary);
       font-size: calc(12px * var(--fs)); font-weight: 700; cursor: pointer;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1123,7 +1108,8 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.students)) {
-              const defNeis = makeDemoState().neis;
+              const def = makeDemoState();
+              const defNeis = def.neis;
               if (!parsed.neis) parsed.neis = defNeis;
               if (!parsed.neis.officeCode) {
                 parsed.neis.officeCode = defNeis.officeCode;
@@ -1132,8 +1118,8 @@
               }
               if (!parsed.neis.apiKey) parsed.neis.apiKey = defNeis.apiKey;
               if (!parsed.neis.timetableCache) parsed.neis.timetableCache = {};
-              if (!parsed.sync) parsed.sync = makeDemoState().sync;
-              if (!parsed.ui) parsed.ui = makeDemoState().ui;
+              if (!parsed.sync) parsed.sync = def.sync;
+              if (!parsed.ui) parsed.ui = def.ui;
               return parsed;
             }
           }
@@ -1232,6 +1218,9 @@
         const cfg = state.neis;
         if (!cfg.officeCode || !cfg.schoolCode) return null;
         const ymd = isoDate.replace(/-/g, "");
+        const hit = cfg.timetableCache[ymd];
+        // 이미 받은 날짜나, 하루 안에 "없음"을 확인한 날짜(방학·휴일)는 다시 묻지 않음. 수동 불러오기(silent=false)는 항상 새로 조회
+        if (silent && hit && (hit.source === "NEIS" || (hit.source === "NONE" && Date.now() - hit.checked < 86400000))) return null;
         try {
           const exact = await _fetchSingleNeisDate(ymd);
           if (exact) {
@@ -1252,6 +1241,8 @@
               return cfg.timetableCache[ymd];
             }
           }
+          cfg.timetableCache[ymd] = { maxPeriod: 0, subjects: {}, source: "NONE", checked: Date.now() };
+          saveState(state);
           if (!silent) showToast("NEIS 시간표가 없어 기본 교시를 사용합니다.");
         } catch (_e) {
           if (!silent) showToast("NEIS API 조회 실패 · 기본 교시로 동작합니다.");
@@ -1356,7 +1347,8 @@
         renderDateBar();
         const dayRecs = state.attendance.filter((r) => r.date === selectedDate);
         const byNum = new Map();
-        dayRecs.forEach((r) => byNum.set(r.num, r));
+        const cntByNum = new Map();
+        dayRecs.forEach((r) => { byNum.set(r.num, r); cntByNum.set(r.num, (cntByNum.get(r.num) || 0) + 1); });
 
         const absentCount = dayRecs.filter((r) => r.kind === "결석").length;
         const partialCount = dayRecs.filter((r) => r.kind !== "결석").length;
@@ -1376,7 +1368,9 @@
             cls += " has-att";
             if (rec.kind === "결석") cls += " is-absent";
             if (rec.category === "출석인정") cls += " is-approved";
-            dot = `<span class="tile-dot" title="${esc(rec.category + rec.kind)}"></span>`;
+            dot = cntByNum.get(st.num) > 1
+              ? `<span class="badge badge-red" style="position:absolute; top:2px; right:2px; padding:0 5px;">${cntByNum.get(st.num)}</span>`
+              : `<span class="tile-dot" title="${esc(rec.category + rec.kind)}"></span>`;
           }
           return `<button type="button" class="${cls}" data-st-num="${st.num}">
             <span class="tile-num tabular">${st.num}</span>
@@ -1806,7 +1800,7 @@
         a.href = URL.createObjectURL(blob);
         a.download = `${state.neis.grade}학년${state.neis.classNm}반_출결_${todayIso().replace(/-/g, "")}.csv`;
         a.click();
-        URL.revokeObjectURL(a.href);
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         showToast("엑셀([자료1] 6열) 형식 CSV를 저장했습니다.");
       }
 
@@ -1863,7 +1857,13 @@
         const tile = e.target.closest("[data-st-num]");
         if (!tile) return;
         const num = Number(tile.dataset.stNum);
-        const existing = state.attendance.find((r) => r.date === selectedDate && r.num === num) || null;
+        const sameDay = state.attendance.filter((r) => r.date === selectedDate && r.num === num);
+        if (sameDay.length > 1) {
+          $("todayAttList").scrollIntoView({ behavior: "smooth", block: "start" });
+          showToast(`${num}번은 이 날 기록이 ${sameDay.length}건이에요. 아래 목록에서 [수정]을 눌러 주세요.`);
+          return;
+        }
+        const existing = sameDay[0] || null;
         openAttSheet(num, existing);
       });
 
@@ -2212,6 +2212,14 @@
           }
         } catch (_e) {}
         return false;
+      }
+
+      // 교시 자동 범위 자가점검: 깨지면 브라우저 콘솔에 Assertion failed가 찍힘
+      {
+        const L = ["종일", "조회", "1교시", "2교시", "3교시", "종례"];
+        console.assert(computeSmartPeriods("지각", "2교시", L).join() === "조회,1교시,2교시", "지각 범위");
+        console.assert(computeSmartPeriods("조퇴", "3교시", L).join() === "3교시,종례", "조퇴 범위");
+        console.assert(computeSmartPeriods("결석", "2교시", L).join() === "종일", "결석 범위");
       }
 
       const autoConnected = applyAutoConnectFromUrl();
