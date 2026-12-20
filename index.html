@@ -1401,6 +1401,7 @@
                     <span class="att-student tabular">${r.num}번 ${esc(displayName)}</span>
                     <span class="badge ${bClass}">${esc(r.category + r.kind)}</span>
                     <span class="badge badge-slate">${esc(r.periods.join(", "))}</span>
+                    ${r.pending ? `<span class="badge badge-red">시트 미전송</span>` : ""}
                   </div>
                   <div class="att-reason">${esc(r.reason || "사유 미입력")}</div>
                 </div>
@@ -1504,6 +1505,23 @@
         }
       }
 
+      // 시트에 아직 못 보낸(pending) 출결은 시트 데이터로 덮어쓰지 않고 살려 둠
+      function mergePendingAtt(sheetRecs, localRecs) {
+        const pending = localRecs.filter((r) => r.pending);
+        const kept = sheetRecs.filter((r) => !pending.some((p) => p.id === r.id || (p.rowNum && p.rowNum === r.rowNum)));
+        return kept.concat(pending);
+      }
+
+      async function sendAttRecord(rec) {
+        const { pending, ...record } = rec;
+        const res = await gasPost({ action: "att_save", record });
+        if (!res || !res.ok) return false;
+        if (res.rowNum) rec.rowNum = res.rowNum;
+        delete rec.pending;
+        saveState(state);
+        return true;
+      }
+
       async function syncFromSheet(silent = false) {
         if (!state.sync.url || !state.sync.token) {
           if (!silent) showToast("웹 앱 URL과 비밀 토큰을 입력해 주세요.");
@@ -1520,11 +1538,12 @@
           }
           if (Array.isArray(res.attendance)) {
             const nameByNum = new Map(state.students.map((s) => [s.num, s.name]));
-            state.attendance = res.attendance.map((r) => {
+            const sheetRecs = res.attendance.map((r) => {
               const officialName = nameByNum.get(Number(r.num));
               const isCorrupt = !r.name || /(결석|지각|조퇴|결과)$/.test(String(r.name).trim());
               return { ...r, name: (officialName && isCorrupt) ? officialName : (r.name || officialName || "") };
             });
+            state.attendance = mergePendingAtt(sheetRecs, state.attendance);
           }
           if (Array.isArray(res.counseling)) {
             state.counseling = res.counseling;
@@ -1548,6 +1567,14 @@
           state.sync.lastSync = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
           saveState(state);
           renderAll();
+          const unsent = state.attendance.filter((r) => r.pending);
+          for (const r of unsent) await sendAttRecord(r);
+          if (unsent.length) {
+            renderAll();
+            const left = state.attendance.filter((r) => r.pending).length;
+            showToast(left ? `미전송 출결 ${left}건 · 다음 동기화 때 다시 보냅니다.` : `미전송 출결 ${unsent.length}건을 시트에 보냈습니다.`);
+            return true;
+          }
           if (!silent) showToast(`구글 시트 동기화 완료 (출결 ${state.attendance.length}건)`);
           return true;
         } catch (_e) {
@@ -1890,6 +1917,7 @@
         if (st && st.name) editingAtt.name = st.name;
         editingAtt.reason = $("attReasonInput").value.trim();
         const savedRec = { ...editingAtt };
+        if (state.sync.enabled) savedRec.pending = true;
         if (savedRec.id) {
           const idx = state.attendance.findIndex((r) => r.id === savedRec.id);
           if (idx >= 0) state.attendance[idx] = savedRec;
@@ -1901,13 +1929,10 @@
         closeAttSheet();
         renderAttendance();
         if (state.sync.enabled) {
-          const res = await gasPost({ action: "att_save", record: savedRec });
-          if (res && res.ok && res.rowNum) {
-            savedRec.rowNum = res.rowNum;
-            saveState(state);
-            showToast("출결이 구글 시트(나이스입력용)에 저장되었습니다.");
-            return;
-          }
+          const sent = await sendAttRecord(savedRec);
+          renderAttendance();
+          showToast(sent ? "출결이 구글 시트(나이스입력용)에 저장되었습니다." : "시트 전송 실패 · 폰에 보관했다가 다음 동기화 때 다시 보냅니다.");
+          return;
         }
         showToast("출결이 저장되었습니다.");
       });
@@ -2157,6 +2182,7 @@
 
       $("btnExportCsv").addEventListener("click", exportAttendanceCsv);
       $("btnResetDemo").addEventListener("click", () => {
+        if (!confirm("폰에 저장된 출결·상담 기록과 시트 연결 설정이 모두 지워집니다. 초기화할까요?")) return;
         state = makeDemoState();
         saveState(state);
         renderAll();
